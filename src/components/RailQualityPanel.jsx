@@ -10,13 +10,23 @@ function formatMetric(value, digits) {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(digits)
 }
 
-// One value against its limit, drawn on a labelled numeric scale (the scale maximum only sets the drawing width).
-function Bullet({ title, value, unit, limit, max, foot }) {
+// The workbook stores one yearly broken-rail count per month, not a monthly series,
+// so the figure is shown as loaded and is not recomputed as a rolling 12-month sum.
+const BROKEN_RAIL_LIMIT = 6
+const BROKEN_RAIL_NOTE =
+  'Shown as loaded from the workbook. The file stores one yearly count per month, not a monthly series, so this is not recomputed as a rolling 12-month sum.'
+
+// One value against its limit. `max` is only the drawing width of the scale.
+function Bullet({ title, value, unit, limit, max, foot, note, acceptAtLimit = false }) {
   const n = Number(value)
   const has = value != null && Number.isFinite(n)
-  const tone = !has ? 'default' : n < limit ? 'positive' : 'warning'
+  const within = has && (acceptAtLimit ? n <= limit : n < limit)
+  const tone = !has ? 'default' : within ? 'positive' : 'warning'
   const label = has ? formatMetric(value, unit === '%' ? 1 : 0) : EMPTY
   const suffix = unit || ''
+  const marker = Math.max(0, Math.min(100, (limit / max) * 100))
+  const showThresholdLabel = marker > 12 && marker < 88
+  const limitText = `${acceptAtLimit ? '≤' : '<'} ${limit}${suffix}`
 
   return (
     <div className={`x-bul x-bul--${tone}`}>
@@ -29,17 +39,29 @@ function Bullet({ title, value, unit, limit, max, foot }) {
       </div>
       <div
         className="x-bul__bar"
-        title={`${title}: ${has ? `${label}${suffix}` : 'No data loaded'} · limit < ${limit}${suffix}`}
+        title={
+          note
+            ? `${title}: ${has ? `${label}${suffix}` : 'No data loaded'} · limit ${limitText}. ${note}`
+            : `${title}: ${has ? `${label}${suffix}` : 'No data loaded'} · limit ${limitText}`
+        }
       >
         {has ? <i style={{ width: `${Math.min(100, (n / max) * 100)}%` }} /> : null}
-        <u style={{ left: `${(limit / max) * 100}%` }} />
+        <u style={{ left: `${marker}%` }} />
       </div>
       <div className="x-bul__scale">
-        <span style={{ left: 0 }}>0</span>
-        <span style={{ left: `${(limit / max) * 100}%` }}>{limit}{suffix}</span>
-        <span style={{ left: '100%' }}>{max}{suffix}</span>
+        <span className="x-bul__scale-min">0</span>
+        {showThresholdLabel ? (
+          <span className="x-bul__scale-mark" style={{ left: `${marker}%` }}>
+            {limit}
+            {suffix}
+          </span>
+        ) : null}
+        <span className="x-bul__scale-max">
+          {max}
+          {suffix}
+        </span>
       </div>
-      <div className="x-bul__foot">{foot} · Target &lt; {limit}{suffix}</div>
+      <div className="x-bul__foot">{foot}</div>
     </div>
   )
 }
@@ -48,12 +70,21 @@ export default function RailQualityPanel({ yearlyBrokenRail, llp }) {
   return (
     <Panel
       title="Rail Quality"
-      subtitle="Yearly broken rail and LLP limits"
+      subtitle="Broken rail count and LLP limits"
       className="panel--rail-quality"
     >
       <div className="x-rail">
-        <Bullet title="LLP" value={llp} unit="%" limit={25} max={50} foot="Over 2LL0" />
-        <Bullet title="Yearly Broken Rail" value={yearlyBrokenRail} unit="" limit={6} max={12} foot="Per year" />
+        <Bullet title="LLP" value={llp} unit="%" limit={25} max={25} foot="Over 2LL0 · Target < 25%" />
+        <Bullet
+          title={'Broken Rails — Last 12 Months'}
+          value={yearlyBrokenRail}
+          unit=""
+          limit={BROKEN_RAIL_LIMIT}
+          max={BROKEN_RAIL_LIMIT}
+          acceptAtLimit
+          foot="Target ≤ 6"
+          note={BROKEN_RAIL_NOTE}
+        />
       </div>
     </Panel>
   )

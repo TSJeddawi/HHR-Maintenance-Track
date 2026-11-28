@@ -38,7 +38,7 @@ export default function KpiCard({
         {unit && value !== '—' ? <span className="kpi-card__unit">{unit}</span> : null}
         <ChangeArrow change={change} />
       </p>
-      {hint ? <p className="kpi-card__hint">{hint}</p> : null}
+      <p className="kpi-card__hint">{hint || ''}</p>
     </article>
   )
 }
